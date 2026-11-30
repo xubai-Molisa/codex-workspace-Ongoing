@@ -1,0 +1,108 @@
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from . import bench, engine, projects, store as st
+
+
+def emit(x):
+    print(json.dumps(x,ensure_ascii=False,indent=2),flush=True)
+
+
+def main():
+    a=argparse.ArgumentParser(prog="python -m workbench")
+    subs=a.add_subparsers(dest="cmd",required=True)
+    for name in ("serve","status","start","stop","restart","sessions","web","install","uninstall","quota"):
+        subs.add_parser(name)
+    for name in ("submit","attach"):
+        p=subs.add_parser(name)
+        p.add_argument("goal")
+        p.add_argument("--cwd",default=str(st.ROOT))
+        if name=="attach":
+            p.add_argument("--thread",required=True)
+    for name in ("pause","resume","cancel","retry"):
+        subs.add_parser(name).add_argument("id")
+    sub=subs.add_parser("benchmark")
+    sub.add_argument("source")
+    sub.add_argument("--baseline-only",action="store_true")
+    sub.add_argument("--repeat",type=int,default=2)
+    subs.add_parser("report").add_argument("suite")
+    subs.add_parser("snapshot").add_argument("name")
+    sub=subs.add_parser("compare")
+    sub.add_argument("manifest")
+    sub.add_argument("--left",default="baseline")
+    sub.add_argument("--right",default="workbench")
+    sub.add_argument("--repeat",type=int,default=2)
+    sub=subs.add_parser("link-benefit")
+    sub.add_argument("project")
+    sub.add_argument("baseline")
+    sub=subs.add_parser("record-cost")
+    sub.add_argument("label")
+    sub.add_argument("tokens",type=int)
+    sub.add_argument("--complete",action="store_true")
+    sub=subs.add_parser("reset-at")
+    sub.add_argument("timestamp",type=float)
+    args=a.parse_args()
+    st.init()
+    bench.init()
+    cmd=args.cmd
+    if cmd=="serve":
+        from .runtime import serve
+        serve()
+    elif cmd in {"install","uninstall"}:
+        subprocess.run(["powershell","-NoProfile","-ExecutionPolicy","RemoteSigned","-File",
+            str(st.ROOT/"windows.ps1"),"-Action",cmd,"-Interpreter",sys.executable],check=True)
+    elif cmd in {"start","restart","stop"}:
+        if cmd in {"restart","stop"}:
+            st.configure("stop","1")
+        if cmd=="restart":
+            for _ in range(120):
+                if not st.setting("pid"):break
+                time.sleep(.25)
+        if cmd in {"start","restart"}:
+            subprocess.run(["schtasks","/Run","/TN","CodexEngineeringWorkbench"],check=True)
+    elif cmd=="status":
+        emit({"pid":st.setting("pid"),"tasks":st.rows("SELECT id,state,kind,thread,wake,error FROM tasks ORDER BY created DESC LIMIT 50")})
+    elif cmd=="attach":
+        print(engine.attach(args.thread,args.goal,args.cwd))
+    elif cmd=="submit":
+        print(projects.submit(args.goal,args.cwd))
+    elif cmd in {"pause","resume","cancel","retry"}:
+        st.action(args.id,cmd)
+    elif cmd=="benchmark":
+        print(bench.freeze(args.source,args.baseline_only,args.repeat))
+    elif cmd=="report":
+        emit(bench.report(args.suite))
+    elif cmd=="snapshot":
+        bench.save_profile(args.name)
+    elif cmd=="compare":
+        print(bench.from_manifest(args.manifest,args.left,args.right,args.repeat))
+    elif cmd=="link-benefit":
+        bench.compare_project(args.project,args.baseline)
+    elif cmd=="record-cost":
+        if args.tokens<0: raise ValueError("token 数不能为负")
+        with st.db() as c:
+            c.execute("INSERT OR REPLACE INTO costs VALUES(?,?,?)",(args.label,args.tokens,int(args.complete)))
+    elif cmd=="reset-at":
+        st.configure("reset_hint",args.timestamp)
+        with st.db() as c:
+            c.execute("UPDATE tasks SET wake=? WHERE state='quota_wait'",(args.timestamp,))
+    elif cmd=="web":
+        from .web import web
+        web()
+    else:
+        with engine.Codex() as s:
+            if cmd=="quota":
+                engine.quota(s)
+                print(st.setting("quota"))
+            else:
+                emit([{"id":t["id"],"cwd":t["cwd"],"name":t.get("name"),"state":t["status"]}
+                    for t in s.call("thread/list",{"limit":30})["data"]])
+
+
+if __name__=="__main__":
+    main()
