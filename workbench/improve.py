@@ -1,11 +1,10 @@
-"""Idle queue. Model proposals are inert data until checked against source and a holdout."""
+"""Idle maintenance for project capabilities and independent replay of observed test runs."""
 import hashlib
 import json
 from pathlib import Path
-import re
 import time
 
-from . import capabilities as cap, experience, store as st
+from . import capabilities as cap, experience, header_index, store as st
 
 
 def sha(data):
@@ -43,31 +42,9 @@ def catalog():
             cap.register(name,version,project,str(p),desc,data,"本地来源；外部分发需核对许可")
 
 
-def cases():
-    """Use component APIs referenced by actual application code as a reproducible engineering task."""
-    output=[]
-    for row in st.rows("SELECT path FROM roots WHERE kind='keil'"):
-        for entry in sorted(Path(row["path"]).glob("*/User/main.c")):
-            root=entry.parent.parent
-            if not entry.resolve().is_relative_to(Path(row["path"])):
-                continue
-            sources=[p for p in sorted((root/"Hardware").glob("*.h")) if p.stat().st_size<24000]
-            main=cap.code_text(entry.read_bytes())
-            called=set(re.findall(r"\b([A-Za-z]\w*_\w+)\s*\(",main))
-            relevant={}
-            for p in sources:
-                declared=set(re.findall(r"\b([A-Za-z]\w*_\w+)\s*\([^;{}]*\)\s*;",cap.code_text(p.read_bytes())))
-                for sym in sorted(called & declared):
-                    relevant[sym]=p.name
-            if len(relevant)>=2:
-                seed=sha(entry.read_bytes()+b"".join(p.read_bytes() for p in sources))
-                output.append((root,seed,sources,dict(sorted(relevant.items()))))
-    return output
-
-
 def settle():
     for trial in st.rows("""SELECT trials.*,tasks.state,tasks.result FROM trials JOIN tasks ON tasks.id=trials.task
-                          WHERE trials.status='testing' AND tasks.state IN ('completed','failed','cancelled','needs_user')"""):
+                          WHERE trials.status='testing' AND tasks.state IN ('completed','failed','cancelled')"""):
         spec=json.loads(trial["evidence"])
         try:
             proposed=json.loads(trial["result"])
@@ -86,16 +63,18 @@ def settle():
             evidence={"headers":all_symbols,"input_bytes":spec["input_bytes"],
                       "lookup_bytes":len(compact.encode()),"holdout":len(holdout),"trial":trial["task"],
                       "limits":"仅验证符号到头文件映射；未验证硬件"}
-            cap.register("组件头文件索引",trial["signature"][:12],trial["source"],trial["source"],
-                         "定位本工程 API 函数 所在头文件 "+" ".join(all_symbols),
-                         evidence,"本机项目，分发许可未核实")
             status="accepted"
         except (ValueError,TypeError,KeyError,AttributeError) as exc:
             status="rejected"
             evidence={"reason":str(exc),"sample":spec}
         with st.db() as c:
-            c.execute("UPDATE trials SET status=?,evidence=? WHERE id=?",
-                      (status,json.dumps(evidence,ensure_ascii=False),trial["id"]))
+            changed=c.execute("UPDATE trials SET status=?,evidence=? WHERE id=? AND status='testing'",
+                              (status,json.dumps(evidence,ensure_ascii=False),trial["id"])).rowcount
+            if changed and status=="accepted" and not c.execute(
+                    "SELECT 1 FROM trials WHERE source=? AND task IS NULL",(trial["source"],)).fetchone():
+                cap.register(header_index.NAME,trial["signature"][:12],trial["source"],trial["source"],
+                             "定位本工程 API 函数 所在头文件 "+" ".join(all_symbols),
+                             evidence,"本机项目，分发许可未核实",connection=c)
 
 
 def idle():
@@ -112,31 +91,8 @@ def idle():
     if st.rows("SELECT 1 FROM tasks WHERE kind NOT IN ('improve','replay') AND state IN ('queued','running','recovering','quota_wait','retry_wait')"):
         return
     if experience.schedule():return
-    snapshots=cases()
-    for root,signature,headers,symbols in sorted(snapshots,key=lambda v:-len(v[3])):
-        previous=st.rows("SELECT status,created FROM trials WHERE signature=? AND source=? ORDER BY id DESC LIMIT 1",
-                         (signature,str(root)))
-        if previous:
-            continue
-        trialroot=st.HOME/"trials"/(signature[:12]+"-"+sha(str(root).encode())[:6])
-        trialroot.mkdir(parents=True,exist_ok=True)
-        for h in headers:
-            (trialroot/h.name).write_bytes(h.read_bytes())
-        train=dict(list(symbols.items())[:-1])
-        hidden=dict(list(symbols.items())[-1:])
-        size=sum(h.stat().st_size for h in headers)
-        prompt=("整理副本中的头文件，使后续查找组件函数时只需读索引。"
-                "从声明提取函数名到头文件名的完整映射，result 仅填写 JSON 对象，形如 "
-                '{"headers":{"Example_Init":"Example.h"}}。不需要写文件。验收会抽查 '+", ".join(train))
-        task=st.create(prompt,trialroot,kind="improve",sandbox="read-only",effort="low")
-        with st.db() as c:
-            c.execute("INSERT INTO trials(task,source,signature,hypothesis,status,evidence,created) VALUES(?,?,?,?,'testing',?,?)",
-                      (task,str(root),signature,"用可检验的 API 索引减少查找工程头文件时的上下文",
-                       json.dumps({"train":train,"holdout":hidden,"input_bytes":size}),time.time()))
-        break
-    else:
-        # Every current hypothesis has evidence. Keep observing changes without spending tokens on duplicates.
-        st.configure("scan_after",time.time()+300)
+    header_index.scan()
+    st.configure("scan_after",time.time()+300)
 
 
 def ledger():
@@ -147,9 +103,10 @@ def ledger():
     return {"by_kind":by_kind,"net":net(),
             "reuses":st.rows("""SELECT name,version,COUNT(*) uses,
              SUM(t.kind='project') project_uses FROM hits h JOIN tasks t ON t.id=h.task GROUP BY name,version"""),
-            "trials":st.rows("""SELECT x.*, (SELECT SUM(tokens) FROM usage u WHERE u.task=x.task) tokens,
+            "trials":st.rows("""SELECT x.*, CASE WHEN x.task IS NULL THEN 0 ELSE (SELECT SUM(tokens) FROM usage u WHERE u.task=x.task) END tokens,
                               (SELECT COUNT(*) FROM hits h JOIN tasks t ON t.id=h.task
-                                WHERE h.version=substr(x.signature,1,12) AND t.kind='project') uses
+                                WHERE h.version=substr(x.signature,1,12) AND t.kind='project'
+                                AND COALESCE(NULLIF(t.source_dir,''),t.cwd)=x.source) uses
                               FROM trials x ORDER BY id DESC LIMIT 50""")+
                      st.rows("""SELECT e.task,e.project source,e.command hypothesis,e.status,e.reason evidence,
                              (SELECT SUM(tokens) FROM usage u WHERE u.task=e.task) tokens,

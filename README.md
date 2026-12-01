@@ -46,6 +46,12 @@ Get-ScheduledTask -TaskName 'CodexEngineeringWorkbench*'
 
 从能力库授权本地 Keil 工程目录、Skills 目录或项目说明集合。条目带来源、版本、范围、验证依据和许可备注。清单解析、实际编译和硬件验证分别记录。空闲时监督程序会选择有新证据的候选，已有固件项目支持生成并验证组件头文件索引；有真实测试命令记录的项目支持在独立副本复验。只有通过验证的候选才进入能力库。当前假设均已验证时，服务持续观察来源变化和新任务；同一输入重复运行不会当成收益。能力库支持启用历史版本。
 
+Keil 组件索引在本机读取 `User/main.c` 和 `Hardware/*.h`，记录主程序提及的函数在本项目头文件中的唯一普通声明。注释、字符串、宏定义和重名冲突会被排除。任务请求具体函数时，工作台先核对当前副本的源码指纹，再提供对应头文件。空闲时约每五分钟检查变更，文件改名也会触发更新。该索引用于源码定位，条件编译、链接和上板须分别验证。
+
+在源码指纹一致的 17 个历史工程上，旧索引流程记录了 1,998,998 token 和 993.39 秒模型执行时间。本地重放读取并解析同一批源码约 0.18 秒，使用 0 模型 token。旧答案的 69 项映射中，65 项一致。另 4 项来自已注释的串口调用或带全角分号的无效声明。本地扫描还找到 4 项旧答案遗漏的映射。这组数据只衡量索引生成。逐项目结果见[头文件索引重放报告](reports/header-index-replay.json)。
+
+工作台从工程记录学习 Python unittest 入口时，会保留支持的发现目录和测试文件模式。在原任务和独立副本中，命令均须成功，并输出至少一项实际运行的测试，才会登记为可复用命令。全部跳过、零测试、没有计数或执行目录不符的记录不能作为通过依据。
+
 首批真实案例使用本机 STM32 PWM 工程。用 LED 样本验证组件解析器，在隔离的 Keil 工程中完整链接，得到 0 个错误、3 个警告。随后对舵机和直流电机两个样本分别执行两次普通基线和两次工作台评测。8 次结果均正确识别 5 个参数。尚未进行实物上板测试。
 
 | 单次中位数 | 普通 Codex | 工作台 |
@@ -74,6 +80,7 @@ python -m workbench compare manifest.json --left before-change --right workbench
 
 ~~~powershell
 python -m unittest discover -s tests -v
+python -X utf8 tests/replay_header_index.py
 python tests/live_resume.py
 python tests/live_wake.py
 python tests/live_wake.py verify

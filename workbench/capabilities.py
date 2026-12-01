@@ -1,5 +1,6 @@
 """Versioned local assets and deterministic checks. Project files are read as data."""
 import hashlib
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import re
@@ -21,12 +22,13 @@ def init():
           PRIMARY KEY(task,name,version));
         CREATE TABLE IF NOT EXISTS trials (id INTEGER PRIMARY KEY, task TEXT UNIQUE, source TEXT,
           signature TEXT, hypothesis TEXT, status TEXT, evidence TEXT, created REAL);
+        CREATE INDEX IF NOT EXISTS local_header_trials ON trials(source,id) WHERE task IS NULL;
         CREATE TABLE IF NOT EXISTS roots(path TEXT PRIMARY KEY, kind TEXT);
         """)
 
 
-def register(name, version, project, source, description, evidence, license_text):
-    with st.db() as c:
+def register(name, version, project, source, description, evidence, license_text, *, connection=None):
+    with (st.db() if connection is None else nullcontext(connection)) as c:
         c.execute("UPDATE assets SET active=0 WHERE name=? AND project=?",(name,project))
         c.execute("INSERT OR REPLACE INTO assets VALUES(?,?,?,?,?,?,?,1,?)",
                   (name,version,project,source,description,json.dumps(evidence,ensure_ascii=False),
@@ -122,6 +124,16 @@ def context_for(task):
                     payload["input_sha256"]=hashlib.sha256(file.read_bytes()).hexdigest()
                 except ValueError:
                     continue
+        elif asset["name"]=="组件头文件索引" and (evidence:=json.loads(asset["evidence"])).get("method")=="local-c-prototypes":
+            from . import header_index
+            try:
+                if header_index.snapshot(task["cwd"]).signature != evidence["signature"]:
+                    continue
+            except (OSError, ValueError):
+                continue
+            terms=set(re.findall(r"[A-Za-z_]\w*",task["goal"].lower()))
+            matches={k:v for k,v in evidence["headers"].items() if k.lower() in terms}
+            payload={"name":asset["name"],"headers":matches or evidence["headers"],"limits":evidence["limits"]}
         else:
             payload["evidence"]=asset["evidence"][:1800]
         context.append(payload)

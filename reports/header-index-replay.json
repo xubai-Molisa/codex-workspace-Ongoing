@@ -1,0 +1,231 @@
+{
+  "summary": {
+    "matched_inputs": 17,
+    "skipped_inputs": 0,
+    "historical_accepted": 15,
+    "historical_tokens": 1998998,
+    "historical_active_s": 993.39,
+    "local_model_tokens": 0,
+    "local_scan_s": 0.178,
+    "historical_mappings": 69,
+    "unchanged_mappings": 65,
+    "added_mappings": 4
+  },
+  "cases": [
+    {
+      "project": "6-6 输入捕获模式测频率",
+      "historical_status": "accepted",
+      "historical_tokens": 90253,
+      "historical_active_s": 45.383901699999114,
+      "local_s": 0.02006,
+      "expected": 7,
+      "matched": 6,
+      "differences": {
+        "IC_Init": {
+          "old": "IC.h",
+          "new": null
+        }
+      },
+      "added": {
+        "IC_GetFreq": "IC.h"
+      }
+    },
+    {
+      "project": "6-7 PWMI模式测频率占空比",
+      "historical_status": "accepted",
+      "historical_tokens": 90390,
+      "historical_active_s": 29.66245390000404,
+      "local_s": 0.01318,
+      "expected": 7,
+      "matched": 6,
+      "differences": {
+        "IC_Init": {
+          "old": "IC.h",
+          "new": null
+        }
+      },
+      "added": {
+        "IC_GetFreq": "IC.h"
+      }
+    },
+    {
+      "project": "3-5 光敏电源控制传感器",
+      "historical_status": "accepted",
+      "historical_tokens": 89602,
+      "historical_active_s": 37.95901410000806,
+      "local_s": 0.00752,
+      "expected": 5,
+      "matched": 5,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "5-1 对射式红外传感器计次",
+      "historical_status": "rejected",
+      "historical_tokens": 150025,
+      "historical_active_s": 57.37630290001107,
+      "local_s": 0.01133,
+      "expected": 5,
+      "matched": 5,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "6-8 编码器接口测速",
+      "historical_status": "accepted",
+      "historical_tokens": 111094,
+      "historical_active_s": 39.66316680000455,
+      "local_s": 0.01042,
+      "expected": 5,
+      "matched": 5,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "7-1 AD单通道",
+      "historical_status": "rejected",
+      "historical_tokens": 172979,
+      "historical_active_s": 54.915945400018245,
+      "local_s": 0.00812,
+      "expected": 5,
+      "matched": 5,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "4-1 OLED显示屏",
+      "historical_status": "accepted",
+      "historical_tokens": 114858,
+      "historical_active_s": 42.157084899998154,
+      "local_s": 0.00744,
+      "expected": 4,
+      "matched": 4,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "6-4 PWM驱动舵机",
+      "historical_status": "accepted",
+      "historical_tokens": 90339,
+      "historical_active_s": 30.305894500008435,
+      "local_s": 0.01146,
+      "expected": 4,
+      "matched": 4,
+      "differences": {},
+      "added": {
+        "Key": "Key.h"
+      }
+    },
+    {
+      "project": "9-1 串口发送",
+      "historical_status": "accepted",
+      "historical_tokens": 113408,
+      "historical_active_s": 36.104103799996665,
+      "local_s": 0.01027,
+      "expected": 4,
+      "matched": 3,
+      "differences": {
+        "Serial_SendByte": {
+          "old": "Serial.h",
+          "new": null
+        }
+      },
+      "added": {}
+    },
+    {
+      "project": "9-2 串口发送+接收",
+      "historical_status": "accepted",
+      "historical_tokens": 110475,
+      "historical_active_s": 60.0332959999796,
+      "local_s": 0.00948,
+      "expected": 4,
+      "matched": 3,
+      "differences": {
+        "Serial_SendByte": {
+          "old": "Serial.h",
+          "new": null
+        }
+      },
+      "added": {}
+    },
+    {
+      "project": "6-1 定时中断",
+      "historical_status": "accepted",
+      "historical_tokens": 252521,
+      "historical_active_s": 52.08643550000852,
+      "local_s": 0.0093,
+      "expected": 3,
+      "matched": 3,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "6-2 外部时钟",
+      "historical_status": "accepted",
+      "historical_tokens": 114476,
+      "historical_active_s": 59.723903599980986,
+      "local_s": 0.01034,
+      "expected": 3,
+      "matched": 3,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "6-3 PWM驱动LED呼吸灯",
+      "historical_status": "accepted",
+      "historical_tokens": 89984,
+      "historical_active_s": 34.7036114000075,
+      "local_s": 0.01093,
+      "expected": 3,
+      "matched": 3,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "6-5 PWM驱动直流电机",
+      "historical_status": "accepted",
+      "historical_tokens": 115729,
+      "historical_active_s": 207.66616430002614,
+      "local_s": 0.01341,
+      "expected": 3,
+      "matched": 3,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "8-1 DMA数据转运",
+      "historical_status": "accepted",
+      "historical_tokens": 90093,
+      "historical_active_s": 89.35039950002101,
+      "local_s": 0.00848,
+      "expected": 3,
+      "matched": 3,
+      "differences": {},
+      "added": {}
+    },
+    {
+      "project": "3-4 按键控制LED",
+      "historical_status": "accepted",
+      "historical_tokens": 89571,
+      "historical_active_s": 36.19607790000737,
+      "local_s": 0.00488,
+      "expected": 2,
+      "matched": 2,
+      "differences": {},
+      "added": {
+        "Key": "Key.h"
+      }
+    },
+    {
+      "project": "LCD",
+      "historical_status": "accepted",
+      "historical_tokens": 113201,
+      "historical_active_s": 80.10406290000537,
+      "local_s": 0.0114,
+      "expected": 2,
+      "matched": 2,
+      "differences": {},
+      "added": {}
+    }
+  ]
+}
