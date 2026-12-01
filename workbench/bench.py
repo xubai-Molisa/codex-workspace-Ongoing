@@ -6,7 +6,6 @@ import shutil
 import statistics
 import time
 import uuid
-import os
 
 from . import store as st
 
@@ -128,8 +127,22 @@ def add_workbench(suite):
                       (suite,r["case_id"],r["rep"],"workbench",task,r["sha"],r["expected"]))
 
 
+# Include a NULL measurement when execution is recorded but its usage row is missing.
+# A queued benchmark with no execution history has incurred no observed investment.
+USAGE_WITH_GAPS = """WITH task_usage AS (
+    SELECT task,tokens,duration FROM usage
+    UNION ALL
+    SELECT t.id,NULL,0 FROM tasks t
+    WHERE (t.turn IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM usage u WHERE u.task=t.id AND u.thread=t.thread AND u.turn=t.turn))
+       OR (t.turn IS NULL AND NOT EXISTS (SELECT 1 FROM usage u WHERE u.task=t.id)
+           AND (t.state IN ('running','approval','completed') OR EXISTS (
+               SELECT 1 FROM events e WHERE e.task=t.id AND e.name='running')))
+) """
+
+
 def metrics(ids):
-    usage=st.rows("SELECT tokens,duration FROM usage WHERE task=?", (ids,))
+    usage = st.rows(USAGE_WITH_GAPS + "SELECT tokens,duration FROM task_usage WHERE task=?", (ids,))
     return (sum(r["tokens"] for r in usage) if usage and all(r["tokens"] is not None for r in usage) else None,
             sum(r["duration"] for r in usage))
 
@@ -187,14 +200,22 @@ def compare_project(task,reference):
 
 
 def net():
-    costs=st.rows("SELECT * FROM costs")
-    usage=st.rows("""SELECT tokens FROM usage u JOIN tasks t ON u.task=t.id WHERE
-                   t.kind IN ('acceptance','bench_baseline','bench_workbench','improve','replay')""")
-    savings=st.rows("SELECT baseline_tokens-actual_tokens delta FROM comparisons")
-    observed=sum(r["tokens"] or 0 for r in usage)+sum(r["tokens"] for r in costs)
-    complete=any(r["label"]=="bootstrap" and r["complete"] for r in costs) and all(r["tokens"] is not None for r in usage)
-    gross=sum(r["delta"] for r in savings)
-    return {"observed_investment":observed,"paired_project_savings":gross if savings else None,
-            "net_tokens":gross-observed if complete and savings else None,"paired_projects":len(savings),
-            "message":f"已记录投入 {observed:,} token，已配对的真实项目 {len(savings)} 个。"+
-            (f"配对样本累计净收益 {gross-observed:,} token。" if complete and savings else "完整净收益尚不可确定。")}
+    with st.db() as c:
+        c.execute("BEGIN")  # Use the same snapshot for costs, usage and verified pairs.
+        costs = c.execute("SELECT label,tokens,complete FROM costs").fetchall()
+        investment = c.execute(USAGE_WITH_GAPS + """SELECT SUM(u.tokens) AS known,
+            COUNT(*) - COUNT(u.tokens) AS missing FROM task_usage u JOIN tasks t ON t.id=u.task
+            WHERE t.kind IN ('acceptance','bench_baseline','bench_workbench','improve','replay')""").fetchone()
+        pairs = c.execute("""SELECT COUNT(*) AS projects,
+            CASE WHEN COUNT(baseline_tokens-actual_tokens)=COUNT(*)
+                 THEN SUM(baseline_tokens-actual_tokens) END AS savings FROM comparisons""").fetchone()
+
+    observed = (investment["known"] or 0) + sum(r["tokens"] for r in costs if r["tokens"] is not None)
+    complete = (investment["missing"] == 0 and any(r["label"] == "bootstrap" for r in costs)
+                and all(r["complete"] == 1 and r["tokens"] is not None for r in costs))
+    gross = pairs["savings"]
+    net_tokens = gross - observed if complete and gross is not None else None
+    message = f"已记录投入 {observed:,} token，已配对的真实项目 {pairs['projects']} 个。"
+    message += f"配对样本累计净收益 {net_tokens:,} token。" if net_tokens is not None else "完整净收益尚不可确定。"
+    return {"observed_investment": observed, "paired_project_savings": gross,
+            "net_tokens": net_tokens, "paired_projects": pairs["projects"], "message": message}

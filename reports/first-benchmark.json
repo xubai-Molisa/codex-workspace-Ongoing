@@ -1,0 +1,266 @@
+{
+  "suite": "9faa60b9fa",
+  "samples": [
+    {
+      "case": "6-4",
+      "rep": 1,
+      "arm": "baseline",
+      "task": "d1a5b0b2f8db4666",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 2,
+        "pin": "PA1",
+        "arr": 19999,
+        "psc": 71
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 65067,
+      "active_s": 14.6,
+      "elapsed_s": 21.09,
+      "wait_s": {
+        "quota_wait": 0.0,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "d10f91fcc42864ad498a634627ddd58b75c7ac71b2f8e7836cd563344f8c172b"
+    },
+    {
+      "case": "6-4",
+      "rep": 1,
+      "arm": "workbench",
+      "task": "5f3151c632bf4600",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 2,
+        "pin": "PA1",
+        "arr": 19999,
+        "psc": 71
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 45631,
+      "active_s": 11.1,
+      "elapsed_s": 16.74,
+      "wait_s": {
+        "quota_wait": 0.0,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "d10f91fcc42864ad498a634627ddd58b75c7ac71b2f8e7836cd563344f8c172b"
+    },
+    {
+      "case": "6-4",
+      "rep": 2,
+      "arm": "baseline",
+      "task": "c513f180c09d4fb5",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 2,
+        "pin": "PA1",
+        "arr": 19999,
+        "psc": 71
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 45264,
+      "active_s": 14.04,
+      "elapsed_s": 38.82,
+      "wait_s": {
+        "quota_wait": 0.0,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "d10f91fcc42864ad498a634627ddd58b75c7ac71b2f8e7836cd563344f8c172b"
+    },
+    {
+      "case": "6-4",
+      "rep": 2,
+      "arm": "workbench",
+      "task": "289634d74e454de5",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 2,
+        "pin": "PA1",
+        "arr": 19999,
+        "psc": 71
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 45697,
+      "active_s": 10.01,
+      "elapsed_s": 29.48,
+      "wait_s": {
+        "quota_wait": 0.0,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "d10f91fcc42864ad498a634627ddd58b75c7ac71b2f8e7836cd563344f8c172b"
+    },
+    {
+      "case": "6-5",
+      "rep": 1,
+      "arm": "baseline",
+      "task": "db80dbbe036f4364",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 3,
+        "pin": "PA2",
+        "arr": 99,
+        "psc": 35
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 45363,
+      "active_s": 10.64,
+      "elapsed_s": 52.14,
+      "wait_s": {
+        "quota_wait": 0.0,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "747f9c88fb5699700e525f562d2a5d96e69553a94c08ac978a454179384c7edb"
+    },
+    {
+      "case": "6-5",
+      "rep": 1,
+      "arm": "workbench",
+      "task": "1a23883c8549451f",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 3,
+        "pin": "PA2",
+        "arr": 99,
+        "psc": 35
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 46900,
+      "active_s": 12.0,
+      "elapsed_s": 184.57,
+      "wait_s": {
+        "quota_wait": 140.50616788864136,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "747f9c88fb5699700e525f562d2a5d96e69553a94c08ac978a454179384c7edb"
+    },
+    {
+      "case": "6-5",
+      "rep": 2,
+      "arm": "baseline",
+      "task": "01575a4403c647bb",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 3,
+        "pin": "PA2",
+        "arr": 99,
+        "psc": 35
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 67674,
+      "active_s": 13.96,
+      "elapsed_s": 68.75,
+      "wait_s": {
+        "quota_wait": 0.0,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "747f9c88fb5699700e525f562d2a5d96e69553a94c08ac978a454179384c7edb"
+    },
+    {
+      "case": "6-5",
+      "rep": 2,
+      "arm": "workbench",
+      "task": "53fdd0e2c39b4e24",
+      "state": "completed",
+      "answer": {
+        "timer": "TIM2",
+        "channel": 3,
+        "pin": "PA2",
+        "arr": 99,
+        "psc": 35
+      },
+      "score": 5,
+      "max_score": 5,
+      "tokens": 46747,
+      "active_s": 11.47,
+      "elapsed_s": 199.25,
+      "wait_s": {
+        "quota_wait": 153.30439853668213,
+        "approval": 0.0,
+        "needs_user": 0.0
+      },
+      "sha256": "747f9c88fb5699700e525f562d2a5d96e69553a94c08ac978a454179384c7edb"
+    }
+  ],
+  "summary": {
+    "baseline": {
+      "score": {
+        "median": 5.0,
+        "min": 5,
+        "max": 5
+      },
+      "tokens": {
+        "median": 55215.0,
+        "min": 45264,
+        "max": 67674
+      },
+      "active_s": {
+        "median": 14.0,
+        "min": 10.64,
+        "max": 14.6
+      },
+      "elapsed_s": {
+        "median": 45.480000000000004,
+        "min": 21.09,
+        "max": 68.75
+      }
+    },
+    "workbench": {
+      "score": {
+        "median": 5.0,
+        "min": 5,
+        "max": 5
+      },
+      "tokens": {
+        "median": 46222.0,
+        "min": 45631,
+        "max": 46900
+      },
+      "active_s": {
+        "median": 11.285,
+        "min": 10.01,
+        "max": 12.0
+      },
+      "elapsed_s": {
+        "median": 107.02499999999999,
+        "min": 16.74,
+        "max": 199.25
+      }
+    }
+  },
+  "conditions": {
+    "model": "gpt-6.2-sol",
+    "effort": "low",
+    "sandbox": "read-only",
+    "train": "6-3 / Hardware/PWM.c",
+    "evaluation": "6-4 and 6-5 / Hardware/PWM.c",
+    "baseline_first": true,
+    "baseline_tokens_scope": "official thread token totals including context",
+    "limitations": [
+      "4 runs per arm, 2 distinct inputs",
+      "two workbench runs waited for real quota",
+      "no on-board verification",
+      "construction cost not fully metered"
+    ]
+  }
+}

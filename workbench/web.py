@@ -7,7 +7,7 @@ import secrets
 import sqlite3
 import urllib.parse
 
-from . import bench, capabilities as cap, engine, improve, projects, research, store as st
+from . import agenda, bench, capabilities as cap, engine, experience, improve, projects, research, store as st
 
 PORT=18765
 STATIC=Path(__file__).with_name("static")
@@ -20,6 +20,10 @@ def snapshot():
             "pending":st.rows("SELECT task,method,request FROM approvals WHERE decision IS NULL"),
             "suites":[r["suite"] for r in st.rows("SELECT DISTINCT suite FROM benchmarks ORDER BY rowid DESC")],
             "root":str(st.ROOT),"pid":st.setting("pid"),"ledger":improve.ledger(),
+            "awake":st.setting("guardian_awake"),"guardian_seen":st.setting("guardian_seen"),
+            "wake_alarm":st.setting("wake_alarm","0"),"alarm_error":st.setting("wake_alarm_error"),
+            "milestones":st.rows("SELECT task,seq,title,done FROM milestones ORDER BY task,seq"),
+            "watchers":st.rows("SELECT task,checked,error,failed FROM desktop_watches"),
             "papers":st.rows("SELECT doi,title,year,venue FROM papers ORDER BY checked DESC LIMIT 30"),
             "sources":st.rows("SELECT id,doi,locator,level FROM texts ORDER BY rowid DESC LIMIT 60"),
             "claims":st.rows("SELECT * FROM claims ORDER BY id DESC LIMIT 40"),
@@ -27,7 +31,7 @@ def snapshot():
 
 
 def preempt():
-    for t in st.rows("SELECT id,state FROM tasks WHERE kind='improve' AND state IN ('approval','running')"):
+    for t in st.rows("SELECT id,state FROM tasks WHERE kind IN ('improve','replay') AND state IN ('approval','running')"):
         st.update(t["id"],intent="preempt")
 
 
@@ -35,21 +39,29 @@ def operation(api,d):
     if api=="submit":
         kind="research" if d.get("kind")=="research" else "project"
         task=projects.submit(d["goal"],d["cwd"],kind=kind)
-        if d.get("urgent"):preempt()
+        if d.get("urgent"):
+            st.update(task,priority=1)
+            preempt()
         return task
     if api=="attach":
         return engine.attach(d["thread"].strip(),d["goal"],d["cwd"])
+    if api=="watch":
+        from .desktop import watch
+        return watch(d["thread"].strip(),d["cwd"])
     if api=="action":
         st.action(d["id"],d["verb"])
     elif api=="idle":
         st.configure("idle_enabled","1" if d["on"] else "0")
         if not d["on"]:
-            for t in st.rows("SELECT id FROM tasks WHERE kind='improve' AND state IN ('running','approval','queued','retry_wait','quota_wait')"):
+            for t in st.rows("SELECT id FROM tasks WHERE kind IN ('improve','replay') AND state IN ('running','approval','queued','retry_wait','quota_wait')"):
+                st.configure("idle_paused_"+t["id"],"1")
                 st.action(t["id"],"pause")
         else:
             st.configure("scan_after",0)
-            for t in st.rows("SELECT id FROM tasks WHERE kind='improve' AND state='paused' AND error='后台维护已暂停'"):
+            for t in st.rows("""SELECT id FROM tasks JOIN settings ON key='idle_paused_'||id AND value='1'
+                              WHERE kind IN ('improve','replay') AND state='paused'"""):
                 st.action(t["id"],"resume")
+                st.configure("idle_paused_"+t["id"],"0")
     elif api=="permit":
         cap.permit(d["root"],d["kind"])
         st.configure("scan_after",0)
@@ -87,6 +99,10 @@ def web():
     st.init()
     bench.init()
     cap.init()
+    agenda.init()
+    from .desktop import init as init_desktop_watches
+    init_desktop_watches()
+    experience.init()
     research.init()
     secret=secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
@@ -120,6 +136,7 @@ def web():
                 elif url.path=="/api/task":
                     task=st.get(params["id"])
                     self.reply(200,{"task":task,"events":st.rows("SELECT ts,name,detail FROM events WHERE task=? ORDER BY seq DESC LIMIT 80",(task["id"],)),
+                                    "cycles":st.rows("SELECT * FROM quota_cycles WHERE task=? ORDER BY id DESC",(task["id"],)),
                                     "usage":bench.metrics(task["id"])})
                 elif url.path=="/api/assets":
                     q="%"+params.get("q","")+"%"

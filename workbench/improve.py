@@ -147,4 +147,11 @@ def ledger():
     return {"by_kind":by_kind,"net":net(),
             "reuses":st.rows("""SELECT name,version,COUNT(*) uses,
              SUM(t.kind='project') project_uses FROM hits h JOIN tasks t ON t.id=h.task GROUP BY name,version"""),
-            "trials":st.rows("SELECT * FROM trials ORDER BY id DESC LIMIT 50")}
+            "trials":st.rows("""SELECT x.*, (SELECT SUM(tokens) FROM usage u WHERE u.task=x.task) tokens,
+                              (SELECT COUNT(*) FROM hits h JOIN tasks t ON t.id=h.task
+                                WHERE h.version=substr(x.signature,1,12) AND t.kind='project') uses
+                              FROM trials x ORDER BY id DESC LIMIT 50""")+
+                     st.rows("""SELECT e.task,e.project source,e.command hypothesis,e.status,e.reason evidence,
+                             (SELECT SUM(tokens) FROM usage u WHERE u.task=e.task) tokens,
+                             (SELECT COUNT(*) FROM hits WHERE version=substr(e.id,1,12)) uses
+                             FROM experiments e ORDER BY created DESC LIMIT 30""")}

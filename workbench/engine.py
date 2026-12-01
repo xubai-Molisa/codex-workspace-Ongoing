@@ -51,6 +51,25 @@ def category(error):
     return "failed"
 
 
+def rpc_reason(exc,server_factory):
+    if not isinstance(exc,ProtocolError):
+        return "network"
+    data=exc.detail.get("data") or {}
+    if not isinstance(data,dict):data={}
+    reason=category({"codexErrorInfo":data.get("codexErrorInfo") or data.get("type")})
+    if reason!="failed":return reason
+    message=str(exc).lower()
+    if any(word in message for word in ("unauthorized","not logged in","authentication","permission denied")):
+        return "needs_user"
+    # An untyped 429 alone is ambiguous. Confirm from the official account snapshot.
+    if any(word in message for word in ("429","usage limit","usage_limit","quota","rate limit")):
+        with contextlib.suppress(ProtocolError,OSError,TimeoutError):
+            with server_factory() as probe:
+                if quota(probe)[0]:return "quota"
+    if any(word in message for word in ("connection","network","timed out","fetch")):return "network"
+    return "needs_user"
+
+
 def defer(task, error, reason, server=None, reset=0):
     t = st.get(task)
     attempts = t["retries"] + 1
@@ -63,12 +82,20 @@ def defer(task, error, reason, server=None, reset=0):
         fallback = min(3600, 60 * 2 ** min(attempts-1,6))
         now = time.time()
         wake = reset if reset > now else hint if hint > now else now + fallback
-        st.update(task,"quota_wait",wake=wake,retries=attempts,error=st.clean(error))
+        st.worker_update(task,"quota_wait",wake=wake,retries=attempts,error=st.clean(error))
+        with st.db() as c:
+            if c.execute("SELECT state FROM tasks WHERE id=?",(task,)).fetchone()[0]=="quota_wait":
+                c.execute("""INSERT INTO quota_cycles(task,blocked,expected,old_thread,reason)
+                             VALUES(?,?,?,?,?) ON CONFLICT(task) WHERE started IS NULL
+                             DO UPDATE SET expected=excluded.expected,available=NULL""",
+                          (task,now,wake,t["thread"],st.clean(error)))
+        from .overnight import sync_wake
+        sync_wake()
     elif reason == "network" and attempts <= 6:
-        st.update(task,"retry_wait",wake=time.time()+min(300,5*2**(attempts-1)),
+        st.worker_update(task,"retry_wait",wake=time.time()+min(300,5*2**(attempts-1)),
                   retries=attempts,error=st.clean(error))
     else:
-        st.update(task,"needs_user" if reason in {"needs_user","network"} else "failed",error=st.clean(error))
+        st.worker_update(task,"needs_user" if reason in {"needs_user","network"} else "failed",error=st.clean(error))
 
 
 def thread_options(t):
@@ -97,10 +124,17 @@ def last_message(turn):
 
 
 def finish(task, message):
+    if st.get(task)["kind"]=="desktop":
+        st.worker_update(task,"watching",result=st.clean(message),checkpoint=st.clean(message)[-3000:],
+                         error="",wake=0,retries=0)
+        return
     try:
         data = json.loads(message)
         state = {"completed":"completed","continue":"queued","needs_user":"needs_user"}[data["status"]]
-        st.update(task,state,checkpoint=st.clean(data["checkpoint"]),result=st.clean(data["result"]),
+        if state=="completed":
+            from .agenda import advance
+            if advance(task,st.clean(data["checkpoint"]),st.clean(data["result"])):return
+        st.worker_update(task,state,checkpoint=st.clean(data["checkpoint"]),result=st.clean(data["result"]),
                   error="",retries=0,wake=0)
     except (ValueError, KeyError, TypeError):
         st.update(task,"needs_user",error="缺少结构化验收结果，请核对最近一轮",result=st.clean(message))
@@ -145,9 +179,13 @@ def recover(task, s):
     if turn and turn["status"]=="completed" and last_message(turn):
         finish(task,last_message(turn))
     elif turn and turn.get("error") and category(turn["error"])=="quota":
+        if t["kind"]=="desktop":
+            from .desktop import remember_failure
+            remember_failure(task,turn["id"])
         defer(task,turn["error"].get("message","额度限制"),"quota",s)
-    elif not t["turn"] or (turn and any(i.get("type") in
-            {"commandExecution","mcpToolCall","dynamicToolCall","fileChange"} for i in turn.get("items",[]))):
+    elif not t["turn"] or (turn and any((i.get("type") in
+            {"mcpToolCall","dynamicToolCall","fileChange"} or (i.get("type")=="commandExecution"
+             and t["sandbox"]!="read-only")) for i in turn.get("items",[]))):
         st.update(task,"needs_user",error="进程中断，最后操作的结果需要核实；确认后可继续")
     else:
         st.update(task,"queued")
@@ -162,13 +200,23 @@ def run(task, server_factory=Codex, context=""):
             if t["state"]=="recovering":
                 recover(task,s)
                 return
+            if t["kind"]=="desktop":
+                from .desktop import eligible
+                if not eligible(t,s):return
             blocked, reset = quota(s)
             if blocked:
                 st.configure("blocked_quota_"+task,"1")
                 defer(task,"官方账户窗口已用尽","quota",s,reset)
                 return
+            t=st.get(task)
+            if t["state"] not in {"queued","quota_wait","retry_wait"} or t["intent"] or t["wake"]>time.time():
+                return
             st.configure("blocked_quota_"+task,"0")
+            with st.db() as c:
+                c.execute("UPDATE quota_cycles SET available=COALESCE(available,?) WHERE task=? AND started IS NULL",
+                          (time.time(),task))
             opts = thread_options(t)
+            if t["kind"]=="desktop":opts={}
             if t["thread"]:
                 # An idle worker must never race a foreground desktop turn.
                 try:
@@ -176,9 +224,19 @@ def run(task, server_factory=Codex, context=""):
                     if meta.get("status",{}).get("type")=="active":
                         st.update(task,"needs_user",error="原会话正在执行或等待审批")
                         return
-                    s.call("thread/resume",{**opts,"threadId":t["thread"]})
+                    restored=s.call("thread/resume",{**opts,"threadId":t["thread"]})
+                    if t["kind"]=="desktop":
+                        policy=(restored.get("sandbox") or {}).get("type")
+                        if policy not in {"readOnly","workspaceWrite"}:
+                            bounded="workspace-write" if policy=="dangerFullAccess" else "read-only"
+                            s.call("thread/resume",{"threadId":t["thread"],"sandbox":bounded,
+                                                   "approvalPolicy":"on-request"})
+                        else:
+                            bounded={"readOnly":"read-only","workspaceWrite":"workspace-write"}[policy]
+                        st.update(task,sandbox=bounded)
                     st.update(task,resumes=t["resumes"]+1)
                 except ProtocolError as exc:
+                    if t["kind"]=="desktop":raise
                     if not any(x in str(exc).lower() for x in
                                ("thread not found","no rollout found","thread_not_found","session not found")):
                         raise
@@ -189,6 +247,7 @@ def run(task, server_factory=Codex, context=""):
                 record = s.call("thread/start",opts)["thread"]
                 t["thread"] = record["id"]
                 st.update(task,thread=t["thread"],branch=(record.get("gitInfo") or {}).get("branch") or t["branch"])
+            if t["kind"]=="desktop" and not eligible(t,s):return
             with st.db() as c:
                 if not c.execute("""UPDATE tasks SET state='running',turn=NULL,wake=0,error='',updated=?
                      WHERE id=? AND state IN ('queued','quota_wait','retry_wait') AND intent=''""",
@@ -200,6 +259,9 @@ def run(task, server_factory=Codex, context=""):
                 prompt += "\n相关的已验证能力：\n"+context
             args = {"threadId":t["thread"],"input":[{"type":"text","text":prompt}],
                     "outputSchema":OUTPUT}
+            if t["kind"]=="desktop":
+                args.pop("outputSchema")
+                args["input"][0]["text"]=t["goal"]
             if t["effort"]:
                 args["effort"] = t["effort"]
             started = time.monotonic()
@@ -207,6 +269,8 @@ def run(task, server_factory=Codex, context=""):
             st.update(task,turn=turn)
             with st.db() as c:
                 c.execute("INSERT OR IGNORE INTO usage(task,thread,turn) VALUES(?,?,?)",(task,t["thread"],turn))
+                c.execute("UPDATE quota_cycles SET started=?,new_thread=? WHERE task=? AND started IS NULL",
+                          (time.time(),t["thread"],task))
             try:
                 stream(task,t["thread"],turn,s)
             finally:
@@ -215,19 +279,25 @@ def run(task, server_factory=Codex, context=""):
                               (time.monotonic()-started,task,t["thread"],turn))
     except (ProtocolError, OSError, TimeoutError) as exc:
         cur = st.get(task)
-        if cur["state"] in {"running","approval","recovering"}:
+        reason=rpc_reason(exc,server_factory)
+        if reason=="quota":
+            with contextlib.suppress(ProtocolError,OSError,TimeoutError):
+                with server_factory() as probe:
+                    defer(task,str(exc),"quota",probe)
+                    return
+            defer(task,str(exc),"quota")
+        elif cur["state"] in {"running","approval","recovering"} and reason=="network":
             n=cur["retries"]+1
-            st.update(task,"recovering" if n<=6 else "needs_user",retries=n,
+            st.worker_update(task,"recovering" if n<=6 else "needs_user",retries=n,
                       wake=time.time()+min(300,5*2**min(n,6)),error=st.clean(exc))
         else:
-            reason = "network" if isinstance(exc,OSError) or any(w in str(exc).lower() for w in
-                    ("connection","network","timed out","fetch")) else "needs_user"
             defer(task,str(exc),reason)
 
 
 def stream(task, thread, turn, s):
     message = ""
     error = {}
+    last_event=time.monotonic()
     while True:
         intent = st.get(task)["intent"]
         if intent or st.setting("stop")=="1":
@@ -238,7 +308,20 @@ def stream(task, thread, turn, s):
         try:
             msg = s.event(.6)
         except queue.Empty:
+            if time.monotonic()-last_event>180:
+                read=s.call("thread/read",{"threadId":thread,"includeTurns":True})["thread"]
+                current=next((v for v in reversed(read.get("turns",[])) if v.get("id")==turn),{})
+                if current.get("status") in {"completed","failed","interrupted"}:
+                    if current["status"]=="completed":
+                        finish(task,last_message(current) or message)
+                    elif current["status"]=="failed":
+                        fault=current.get("error") or error
+                        defer(task,fault.get("message","执行失败"),category(fault),s)
+                    else:st.update(task,"paused",error="执行轮次已中断")
+                    return
+                last_event=time.monotonic()
             continue
+        last_event=time.monotonic()
         method = msg.get("method","")
         p = msg.get("params") or {}
         if "id" in msg and method:
@@ -282,6 +365,9 @@ def stream(task, thread, turn, s):
                 st.update(task,"paused",error="轮次已中断")
             else:
                 error = end.get("error") or error
+                if category(error)=="quota":
+                    from .desktop import remember_failure
+                    if st.get(task)["kind"]=="desktop":remember_failure(task,turn)
                 defer(task,error.get("message","未知执行错误"),category(error),s)
             return
 
@@ -302,9 +388,10 @@ def lock():
         f.close()
 
 
-def serve(extension=None, context_for=None):
+def serve(extension=None, context_for=None, server_factory=Codex, probe_period=60,on_ready=None):
     from .overnight import keep_awake
     with lock():
+        if on_ready:on_ready()
         st.configure("stop","0")
         st.configure("pid",os.getpid())
         with st.db() as c:
@@ -315,21 +402,24 @@ def serve(extension=None, context_for=None):
         try:
             while st.setting("stop")!="1":
                 items=st.rows("""SELECT * FROM tasks WHERE state IN ('queued','recovering','retry_wait','quota_wait')
-                   AND wake<=? ORDER BY CASE WHEN kind IN ('improve','replay') THEN 1 ELSE 0 END,created LIMIT 1""",(time.time(),))
+                   AND wake<=? ORDER BY CASE WHEN kind IN ('improve','replay') THEN 2
+                   WHEN kind LIKE 'bench_%' OR kind='acceptance' THEN 1 ELSE 0 END,
+                   priority DESC,updated,created LIMIT 1""",(time.time(),))
                 if items:
                     t=items[0]
                     if t["intent"] in {"cancel","pause"}:
                         st.update(t["id"],"cancelled" if t["intent"]=="cancel" else "paused",intent="")
                     else:
                         try:
-                            run(t["id"],context=context_for(t) if context_for else "")
+                            run(t["id"],server_factory=server_factory,context=context_for(t) if context_for else "")
                         except Exception as exc:
                             st.update(t["id"],"needs_user",error=st.clean(exc))
                 else:
                     if time.time()>=next_quota_probe and st.rows("SELECT 1 FROM tasks WHERE state='quota_wait' LIMIT 1"):
-                        next_quota_probe=time.time()+60
+                        next_quota_probe=time.time()+probe_period
+                        st.configure("next_quota_probe",next_quota_probe)
                         with contextlib.suppress(ProtocolError,OSError,TimeoutError):
-                            with Codex() as probe:
+                            with server_factory() as probe:
                                 quota(probe)
                     if extension:
                         try:

@@ -49,12 +49,17 @@ def init():
           PRIMARY KEY(task,thread,turn));
         CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS approvals (task TEXT PRIMARY KEY, method TEXT, request TEXT, decision TEXT);
+        CREATE TABLE IF NOT EXISTS quota_cycles(id INTEGER PRIMARY KEY,task TEXT,blocked REAL,
+          expected REAL,available REAL,started REAL,old_thread TEXT,new_thread TEXT,reason TEXT);
+        CREATE UNIQUE INDEX IF NOT EXISTS quota_open ON quota_cycles(task) WHERE started IS NULL;
         """)
         cols={row[1] for row in c.execute("PRAGMA table_info(tasks)")}
         if "source_dir" not in cols:
             c.execute("ALTER TABLE tasks ADD COLUMN source_dir TEXT DEFAULT ''")
         if "attached" not in cols:
             c.execute("ALTER TABLE tasks ADD COLUMN attached INTEGER DEFAULT 0")
+        if "priority" not in cols:
+            c.execute("ALTER TABLE tasks ADD COLUMN priority INTEGER DEFAULT 0")
 
 
 def setting(key, default=""):
@@ -110,6 +115,21 @@ def update(task, state=None, **fields):
                   " WHERE id=?", (*fields.values(), task))
         if state:
             log(c, task, state, fields.get("error", ""))
+
+
+def worker_update(task,state,**fields):
+    """A slow quota or RPC reply cannot undo a user's concurrent stop/pause."""
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        current=c.execute("SELECT state,intent FROM tasks WHERE id=?",(task,)).fetchone()
+        if current["state"] in {"paused","cancelled","completed"}:
+            return
+        if current["intent"] in {"pause","cancel"}:
+            state="paused" if current["intent"]=="pause" else "cancelled"
+            fields.update(intent="",wake=0)
+        fields.update(state=state,updated=time.time())
+        c.execute("UPDATE tasks SET "+",".join(f"{k}=?" for k in fields)+" WHERE id=?",(*fields.values(),task))
+        log(c,task,state,fields.get("error",""))
 
 
 def action(task, verb):

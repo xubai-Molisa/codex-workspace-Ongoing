@@ -8,7 +8,7 @@ import uuid
 from . import store as st
 
 
-def submit(goal, source, kind="project"):
+def submit(goal, source, kind="project",model="",effort="",sandbox="workspace-write"):
     if not goal.strip():
         raise ValueError("请填写需求与验收条件")
     original=Path(source).resolve(strict=True)
@@ -38,7 +38,7 @@ def submit(goal, source, kind="project"):
                     skipped.add(name)
             return skipped
         shutil.copytree(original,dest,ignore=ignore)
-    task=st.create(goal,dest,kind=kind,branch=branch)
+    task=st.create(goal,dest,kind=kind,branch=branch,model=model,effort=effort,sandbox=sandbox)
     st.update(task,source_dir=str(original))
     st.note(task,"workspace",mode+" · "+str(dest))
     return task

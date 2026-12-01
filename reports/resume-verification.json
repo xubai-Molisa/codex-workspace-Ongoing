@@ -1,0 +1,27 @@
+{
+  "timezone": "Asia/Shanghai",
+  "registered_current_chat": "watching",
+  "last_inspected": "2026-12-02T01:56:53+08:00",
+  "watch_error": "",
+  "actual_quota_cycle": {
+    "blocked": "2026-12-01T19:07:22+08:00",
+    "expected_reset": "2026-12-01T20:27:07+08:00",
+    "available": "2026-12-01T20:27:11+08:00",
+    "resumed": "2026-12-01T20:27:18+08:00",
+    "same_thread": true,
+    "windows_wake_callback": "2026-12-01T20:27:08+08:00"
+  },
+  "fresh_native_chat_integration": {
+    "model_turns": 2,
+    "persisted_turns": 2,
+    "same_thread": true,
+    "marker_recovered": true,
+    "sandbox": "read-only",
+    "injected": "terminal quota classification only"
+  },
+  "physical_closed_lid_wake_on_ac_and_battery": "not independently verified",
+  "wake_policy": {
+    "AC": 1,
+    "DC": 1
+  }
+}

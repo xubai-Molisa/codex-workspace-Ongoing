@@ -10,6 +10,8 @@ from . import store as st
 
 
 def init():
+    from . import experience
+    experience.init()
     with st.db() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS assets (

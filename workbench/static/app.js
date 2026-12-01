@@ -3,10 +3,11 @@ const $ = id => document.getElementById(id);
 const token = document.querySelector('meta[name=workbench-token]').content;
 const stateNames = {queued:'排队',running:'执行中',approval:'等待审批',completed:'完成',
   paused:'已暂停',cancelled:'已终止',failed:'失败',needs_user:'需核对',quota_wait:'等待额度',
-  retry_wait:'等待重试',recovering:'恢复中'};
+  retry_wait:'等待重试',recovering:'恢复中',watching:'监听原聊天'};
 const kinds = {project:'工程',research:'研究',improve:'后台改进',bench_baseline:'普通基线',
-  bench_workbench:'工作台评测',acceptance:'续跑验收'};
-let state, tab = 'tasks', detailId = '', busy = false, shownSuite = '';
+  bench_workbench:'工作台评测',acceptance:'续跑验收',desktop:'原聊天',replay:'项目复验'};
+const requestedTask=new URLSearchParams(location.search).get('task')||'';
+let state, tab = 'tasks', detailId = /^[a-f0-9]{16}$/.test(requestedTask)?requestedTask:'', busy = false, shownSuite = '';
 function el(tag, text, cls) {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
@@ -60,6 +61,10 @@ async function tasks() {
   for(const w of state.quota.windows||[]){const remain=Math.max(0,100-w.usedPercent),bar=el('progress',undefined,'bar');
     bar.max=100;bar.value=remain;q.append(el('div',(w.windowDurationMins/60)+' 小时窗口 · 剩余 '+remain+'%'),bar,el('div','重置 '+date(w.resetsAt),'meta'));}
   q.append(el('div','上次查询 '+date(state.quota.at),'meta'));
+  if(state.guardian_seen)q.append(el('div','后台巡检 '+date(Number(state.guardian_seen))+
+    (state.awake==='active'?' · 已阻止系统空闲睡眠':''),'meta'));
+  if(Number(state.wake_alarm))q.append(el('div','Windows 定时唤醒 '+date(Number(state.wake_alarm)),'meta'));
+  if(state.alarm_error)q.append(el('div','定时唤醒登记失败：'+state.alarm_error,'meta'));
   $('toggleIdle').textContent=state.idle?'暂停空闲改进':'开启空闲改进';
   $('approvals').replaceChildren();
   for(const a of state.pending){const c=card('待审批 · '+a.method,a.task);c.append(el('pre',a.request));
@@ -67,6 +72,8 @@ async function tasks() {
   const box=$('queue');box.replaceChildren();
   for(const t of state.tasks){const c=card(t.goal.slice(0,125),(kinds[t.kind]||t.kind)+' · '+(stateNames[t.state]||t.state)+' · '+date(t.updated));
     if(t.wake)c.append(el('div','下次调度 '+date(t.wake),'meta'));if(t.error)c.append(el('div',t.error,'meta'));
+    const watcher=(state.watchers||[]).find(w=>w.task===t.id);
+    if(watcher)c.append(el('div','会话 '+t.thread+' · 上次检查 '+date(watcher.checked)+(watcher.error?' · '+watcher.error:''),'meta'));
     const actions=el('div',undefined,'actions');actions.append(button('详情',async()=>{detailId=t.id;await detail();$('detail').scrollIntoView({block:'nearest'});}));
     if(!['completed','cancelled'].includes(t.state)){
       const verb=['paused','needs_user','failed','quota_wait','retry_wait'].includes(t.state)?'resume':'pause';
@@ -82,6 +89,10 @@ async function detail() {
     '用量 '+fmt(d.usage[0])+' token · 执行 '+fmt(d.usage[1])+' 秒'].join('\n')),
     table(['时间','事件','详情'],d.events.map(e=>[date(e.ts),stateNames[e.name]||e.name,e.detail])),
     button('收起',()=>{detailId='';$('detail').hidden=true;}));
+  const steps=(state.milestones||[]).filter(x=>x.task===t.id);
+  if(steps.length)$('detail').append(table(['工程里程碑','完成时间'],steps.map(x=>[x.title,date(x.done)])));
+  if(d.cycles?.length)$('detail').append(table(['进入额度等待','预计复查','确认可用','实际开工'],d.cycles.map(x=>[
+    date(x.blocked),date(x.expected),date(x.available),date(x.started)])));
 }
 async function assets() {
   const entries=await api('assets?q='+encodeURIComponent($('search').elements.q.value));
@@ -100,7 +111,7 @@ async function benchmark() {
   if(state.suites.includes(shownSuite))s.value=shownSuite;
   if(s.value){const r=await api('report?suite='+encodeURIComponent(s.value));
     $('benchRows').replaceChildren(table(['样本','组别','得分','token','执行秒','交付秒'],r.samples.map(x=>[x.case+' #'+x.rep,kinds['bench_'+x.arm],x.score+'/'+x.max_score,fmt(x.tokens),fmt(x.active_s),fmt(x.elapsed_s)])));}
-  $('trials').replaceChildren(...state.ledger.trials.map(t=>{const c=card(t.hypothesis,t.status+' · '+t.source);
+  $('trials').replaceChildren(...state.ledger.trials.map(t=>{const c=card(t.hypothesis,t.status+' · '+t.source+' · '+fmt(t.tokens)+' token · 复用 '+fmt(t.uses)+' 次');
     c.append(el('pre',t.evidence));return c;}));
 }
 function research() {
@@ -112,7 +123,12 @@ function research() {
 document.querySelectorAll('[data-tab]').forEach(b=>{b.onclick=()=>{tab=b.dataset.tab;
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==tab);
   document.querySelectorAll('[data-tab]').forEach(n=>n.setAttribute('aria-current',String(n===b)));refresh();};});
-form('submit',async d=>{const id=await api(d.thread?'attach':'submit',{...d,urgent:!!d.urgent});detailId=id;$('notice').textContent='已加入队列 '+id;});
+form('submit',async d=>{if(d.watch&&!d.thread)throw Error('请填写要监听的聊天 ID');
+  const id=await api(d.watch?'watch':d.thread?'attach':'submit',{...d,urgent:!!d.urgent});detailId=id;$('notice').textContent=(d.watch?'已登记监听 ':'已加入队列 ')+id;});
+$('submit').elements.watch.onchange=e=>{
+  $('submit').elements.goal.required=!e.target.checked;
+  $('submit').elements.thread.required=e.target.checked;
+};
 form('reset',d=>api('reset',{wake:new Date(d.when).getTime()/1000}));
 form('search',assets);form('permit',d=>api('permit',d));
 form('discover',async d=>{const found=await api('discover',d);$('found').textContent=found.map(p=>p.title+'\n'+p.doi).join('\n\n');});

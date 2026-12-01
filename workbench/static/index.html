@@ -4,7 +4,7 @@
 <body><header><strong>工程工作台</strong><nav><button data-tab="tasks">任务</button><button data-tab="assets">能力库</button><button data-tab="bench">评测与改进</button><button data-tab="research">研究证据</button></nav><span id="health"></span></header>
 <main><div id="notice" role="status"></div><section id="tasks">
 <h1>任务</h1><div class="grid"><form id="submit"><h2>交给工作台</h2><label>需求与验收条件<textarea required name="goal" rows="4"></textarea></label><label>项目目录<input name="cwd" required></label><label>任务类型<select name="kind"><option value="project">工程</option><option value="research">研究</option></select></label>
-<label>已有本地聊天 ID（可选）<input name="thread"></label><label class="check"><input type="checkbox" name="urgent">打断后台改进，优先执行</label><button class="primary">提交</button></form>
+<label>已有本地聊天 ID（可选）<input name="thread"></label><label class="check"><input type="checkbox" name="watch">监听这条聊天，遇到额度中断再自动继续</label><label class="check"><input type="checkbox" name="urgent">打断后台改进，优先执行</label><button class="primary">提交</button></form>
 <article><h2>运行状态</h2><div id="quota"></div><div class="actions"><button id="refreshQuota">复查额度</button><button id="toggleIdle"></button></div><details><summary>指定预计恢复时间</summary><form id="reset"><input type="datetime-local" name="when" required><button>保存</button></form></details><div id="approvals"></div></article></div>
 <h2>任务队列</h2><div id="queue"></div><article id="detail" hidden></article></section>
 <section id="assets" hidden><h1>能力库</h1><form id="search"><label>搜索名称或用途<input name="q" placeholder="PWM、工程模板、调试…"></label><button>搜索</button></form><div id="assetRows"></div>

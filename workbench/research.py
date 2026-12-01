@@ -117,6 +117,8 @@ def claim(topic,text_id,statement,quote,kind,stance):
 
 
 def review(ident,supported,reason):
+    if not isinstance(supported, bool):
+        raise ValueError("核对结论必须为布尔值")
     if not reason.strip():raise ValueError("请记录核对依据")
     with st.db() as c:
         if not c.execute("UPDATE claims SET status=?,reason=? WHERE id=? AND status='review'",
