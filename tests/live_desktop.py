@@ -10,7 +10,7 @@ import time
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 os.environ["WORKBENCH_DATA"]=str(ROOT/".workbench"/"desktop-acceptance")
-from workbench import desktop,engine,store
+from workbench import chat_cleanup,desktop,engine,store
 from workbench.rpc import Codex
 
 
@@ -45,6 +45,10 @@ def main():
     t=store.get(task)
     passed=t["state"]=="watching" and t["sandbox"]=="read-only" and t["thread"]==thread and t["resumes"]==1 and len(saved["turns"])==2 and (
           mark in engine.last_message(saved["turns"][-1]) and mark in t["result"])
+    if passed:
+        with Codex() as server:
+            outcome, _ = chat_cleanup.archive_finished(server, thread, t["turn"])
+        passed = outcome == "archived"
     print(json.dumps({"passed":passed,"thread":thread,"native_turns":len(saved["turns"]),"state":t["state"],
                       "resumes":t["resumes"],"sandbox":t["sandbox"],"injected":"quota classification only","error":t["error"]}))
     return 0 if passed else 1

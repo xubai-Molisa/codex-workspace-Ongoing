@@ -52,6 +52,9 @@ def init():
         CREATE TABLE IF NOT EXISTS quota_cycles(id INTEGER PRIMARY KEY,task TEXT,blocked REAL,
           expected REAL,available REAL,started REAL,old_thread TEXT,new_thread TEXT,reason TEXT);
         CREATE UNIQUE INDEX IF NOT EXISTS quota_open ON quota_cycles(task) WHERE started IS NULL;
+        CREATE TABLE IF NOT EXISTS chat_cleanup(
+          thread TEXT PRIMARY KEY, outcome TEXT NOT NULL, next_try REAL NOT NULL DEFAULT 0,
+          attempts INTEGER NOT NULL DEFAULT 0, detail TEXT DEFAULT '');
         """)
         cols={row[1] for row in c.execute("PRAGMA table_info(tasks)")}
         if "source_dir" not in cols:
