@@ -38,7 +38,7 @@ def preempt():
 def operation(api,d):
     if api=="submit":
         kind="research" if d.get("kind")=="research" else "project"
-        task=projects.submit(d["goal"],d["cwd"],kind=kind)
+        task=projects.submit(d["goal"],(d.get("cwd") or "").strip(),kind=kind)
         if d.get("urgent"):
             st.update(task,priority=1)
             preempt()

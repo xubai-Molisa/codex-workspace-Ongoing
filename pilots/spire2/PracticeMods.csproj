@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework Condition="'$(ContractCheck)'!='true'">net9.0</TargetFramework>
+    <TargetFramework Condition="'$(ContractCheck)'=='true'">net10.0</TargetFramework>
+    <AssemblyName>$(Mod)</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Nullable>enable</Nullable>
+    <DefineConstants Condition="'$(Mod)'=='WorkbenchFocusClock'">FOCUS_CLOCK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Practice.cs;GameEntry.cs" />
+    <Reference Include="GodotSharp" HintPath="$(GameDataDir)/GodotSharp.dll" Private="false" />
+    <Reference Include="sts2" HintPath="$(GameDataDir)/sts2.dll" Private="false" Condition="'$(ContractCheck)'!='true'" />
+    <Compile Include="TestLoaderContract.cs" Condition="'$(ContractCheck)'=='true'" />
+  </ItemGroup>
+  <Target Name="CheckInputs" BeforeTargets="ResolveReferences">
+    <Error Condition="'$(Mod)'!='WorkbenchFocusClock' and '$(Mod)'!='WorkbenchReviewPrompts'" Text="Set Mod to a known manifest ID." />
+    <Error Condition="!Exists('$(GameDataDir)/GodotSharp.dll')" Text="Set GameDataDir to the folder containing the host GodotSharp.dll." />
+    <Error Condition="'$(ContractCheck)'!='true' and !Exists('$(GameDataDir)/sts2.dll')" Text="The real game assembly is required to package a mod." />
+  </Target>
+</Project>

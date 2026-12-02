@@ -124,18 +124,33 @@ def last_message(turn):
 
 
 def finish(task, message):
-    if st.get(task)["kind"]=="desktop":
+    current = st.get(task)
+    if current["kind"]=="desktop":
         st.worker_update(task,"watching",result=st.clean(message),checkpoint=st.clean(message)[-3000:],
                          error="",wake=0,retries=0)
         return
     try:
         data = json.loads(message)
         state = {"completed":"completed","continue":"queued","needs_user":"needs_user"}[data["status"]]
+        if state=="completed" and current["kind"]=="research":
+            from . import research_brief
+            audit = research_brief.audit(data["result"])
+            st.note(task,"research_audit",json.dumps(audit,ensure_ascii=False))
+            if not audit["passed"]:
+                st.worker_update(task,"needs_user",checkpoint=st.clean(data["checkpoint"]),
+                                 result=st.clean(data["result"]),error="；".join(audit["issues"]))
+                return
         if state=="completed":
             from .agenda import advance
-            if advance(task,st.clean(data["checkpoint"]),st.clean(data["result"])):return
-        st.worker_update(task,state,checkpoint=st.clean(data["checkpoint"]),result=st.clean(data["result"]),
-                  error="",retries=0,wake=0)
+            handled = advance(task,st.clean(data["checkpoint"]),st.clean(data["result"]))
+        else:
+            handled = False
+        if not handled:
+            st.worker_update(task,state,checkpoint=st.clean(data["checkpoint"]),result=st.clean(data["result"]),
+                             error="",retries=0,wake=0)
+        if state=="completed" and current["kind"] in {"project","research"}:
+            from .workflows import collect
+            collect(st.get(task))
     except (ValueError, KeyError, TypeError):
         st.update(task,"needs_user",error="缺少结构化验收结果，请核对最近一轮",result=st.clean(message))
 
@@ -256,7 +271,7 @@ def run(task, server_factory=Codex, context=""):
                 st.log(c,task,"running")
             prompt = t["goal"] + ("\n最近检查点：\n"+t["checkpoint"] if t["checkpoint"] else "")
             if context:
-                prompt += "\n相关的已验证能力：\n"+context
+                prompt += "\n工作台提供的执行信息：\n"+context
             args = {"threadId":t["thread"],"input":[{"type":"text","text":prompt}],
                     "outputSchema":OUTPUT}
             if t["kind"]=="desktop":

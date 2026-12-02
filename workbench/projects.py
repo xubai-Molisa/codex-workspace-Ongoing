@@ -11,10 +11,15 @@ from . import store as st
 def submit(goal, source, kind="project",model="",effort="",sandbox="workspace-write"):
     if not goal.strip():
         raise ValueError("请填写需求与验收条件")
+    dest=st.HOME/"jobs"/uuid.uuid4().hex[:16]
+    if not source:
+        dest.mkdir(parents=True)
+        task=st.create(goal,dest,kind=kind,model=model,effort=effort,sandbox=sandbox)
+        st.note(task,"workspace","新任务工作目录 · "+str(dest))
+        return task
     original=Path(source).resolve(strict=True)
     if not original.is_dir() or original==Path(original.anchor) or original==Path.home():
         raise ValueError("请指定具体项目目录")
-    dest=st.HOME/"jobs"/uuid.uuid4().hex[:16]
     dest.parent.mkdir(parents=True,exist_ok=True)
     git=["git","-c","core.hooksPath=NUL" if os.name=="nt" else "core.hooksPath=/dev/null","-C",str(original)]
     def read(*args):

@@ -1,0 +1,26 @@
+{
+  "question": "在没有隐藏状态访问的问答环境中，模型自报置信度能否在固定覆盖率下减少错误？",
+  "baseline": "直接回答；一次 P(True) 自评；同等采样预算的语义一致性。三组固定同一模型、问题、答案判分与覆盖率。",
+  "metric": "按覆盖率报告选择性错误率和风险-覆盖曲线。辅以 Brier 分数；同时记录模型调用数和耗时。",
+  "falsifier": "在未见题型的固定覆盖率下，自评的选择性错误率没有低于简单一致性，或不同题型的效果无法复现。",
+  "stop": "若小试未见跨题型收益，或同等覆盖率下优势依赖更高调用预算，停止扩展为产品方案。",
+  "pilot": "冻结短答案题和较长答案题各 30 道，把阈值选择组与验收组分开。记录每题原始生成答案和拒答状态，盲审边界题。",
+  "coverage": "定位两篇作者原文，对照自评、语义不确定性和隐藏状态探针的适用条件。尚未完成系统性综述、基准版本核查或多模型复现。",
+  "decision": "defer",
+  "conclusion": "值得先做低成本小试。需要先确认可用题库和模型接口。单次自评、比较样本和隐藏状态探针是不同方法，结果依赖任务和部署条件。",
+  "searches": [
+    {"track":"prior","query":"language models mostly know what they know Kadavath semantic entropy Farquhar","where":"Web、arXiv 作者原文","outcome":"定位 2207.05221 的自评方法和语义熵相关原始工作。"},
+    {"track":"baseline","query":"semantic entropy uncertainty language generation Kuhn benchmark accuracy question answering","where":"Web、ICLR 原文索引","outcome":"定位语义等价聚类和问答基线，题库版本待确认。"},
+    {"track":"counter","query":"harder for models zero-shot self-evaluation calibration","where":"2207.05221v4 原文查找","outcome":"第 4.1 节报告零样本自评校准较差。"},
+    {"track":"feasibility","query":"semantic entropy probes hidden states computation cost","where":"2406.15927v1 作者原文，第 1、5 节","outcome":"探针依赖可读取的模型隐藏状态；黑盒设置可先比较自评和采样一致性。"}
+  ],
+  "resources": [
+    {"name":"两篇研究原文","status":"ready","check":"通过带版本 arXiv HTML 核对标题及两个章节中的短句。"},
+    {"name":"冻结题库与模型在线额度","status":"unknown","check":"尚未冻结题目，也未实测本工作台的模型预算。"}
+  ],
+  "claims": [
+    {"role":"fact","statement":"Zero-shot, P(True) is poorly calibrated","qualification":"2207.05221v4 第 4.1 节。这里评价的是论文设定下对已生成答案的自评。","arxiv":"2207.05221v4","title":"Language Models (Mostly) Know What They Know","section":"S4.SS1","quote":"Zero-shot, P(True) is poorly calibrated"},
+    {"role":"fact","statement":"SEPs act directly on a single model hidden state","qualification":"2406.15927v1 第 1 节的作者描述。外推到仅输出文本的接口前须检查可获取的模型数据。","arxiv":"2406.15927v1","title":"Semantic Entropy Probes: Robust and Cheap Hallucination Detection in LLMs","section":"S1","quote":"SEPs act directly on a single model hidden state"},
+    {"role":"inference","statement":"对只能获得文本的模型，先比较一次自评与同预算的答案一致性，这两种候选更易验证。","qualification":"取决于接口提供多次采样，指标仍待独立验收。","basis":[1,2]}
+  ]
+}

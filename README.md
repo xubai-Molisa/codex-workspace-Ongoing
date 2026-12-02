@@ -42,6 +42,21 @@ powercfg /query SCHEME_CURRENT SUB_SLEEP RTCWAKE
 Get-ScheduledTask -TaskName 'CodexEngineeringWorkbench*'
 ~~~
 
+## 从陌生需求开始
+
+在任务页提交完整交付需求。项目目录可留空，工作台会创建独立工作区。首轮会按需求选择通用交付、宿主扩展或科研流程，并记录可见的本地工具、候选 Skill、已配置的 MCP 名称和可用的项目能力。MCP 配置表示候选入口，实际调用前仍须核实权限和可用性。任务详情保留本次选择；初始计划允许按验证结果调整。
+
+扩展任务先确认宿主版本和可复用的入口，再打通一个最小样例。共享的适配层可以供后续功能复用。[两个《杀戮尖塔 2》模组原型](pilots/spire2/README.md)展示了共享实现和测试边界。
+
+任务完成时，工作台自动收集工作区中的 workflow-observation.json 候选。候选须指向本次工作的验收记录，可通过 workflow-candidates 查看。使用 workflow-record 登记已经复核的经验，同一条记录在两个不同领域各有独立材料后，才会进入对应工作流的后续提示。
+
+~~~powershell
+python -m workbench submit "给陌生宿主做一个可验证的插件原型"
+python -m workbench submit "调研一个想法是否值得投入，给出最小复现实验" --kind research
+python -m workbench workflow-candidates
+python -m workbench workflow-record delivery 领域 "可复用的判断或步骤" 验收记录路径
+~~~
+
 ## 能力积累与评测
 
 从能力库授权本地 Keil 工程目录、Skills 目录或项目说明集合。条目带来源、版本、范围、验证依据和许可备注。清单解析、实际编译和硬件验证分别记录。空闲时监督程序会选择有新证据的候选，已有固件项目支持生成并验证组件头文件索引；有真实测试命令记录的项目支持在独立副本复验。只有通过验证的候选才进入能力库。当前假设均已验证时，服务持续观察来源变化和新任务；同一输入重复运行不会当成收益。能力库支持启用历史版本。
@@ -75,6 +90,12 @@ python -m workbench compare manifest.json --left before-change --right workbench
 ## 科研证据
 
 研究页通过 Crossref 检索及核对 DOI、标题、作者、年份和出版物。可以导入已确认身份的全文片段或摘要，记录章节和逐字引文。工具验证引文位置；释义须单独核对语义，并记录判断理由。研究问题可以同时保留支持与反对证据。未取得全文的记录会标注摘要范围。
+
+研究交付记录既有工作、基线或数据、反例以及复现条件四条检索轨迹，并写清可用资源、测量指标、失败条件和最小实验。事实可以引用已复核的数据库主张，或使用带版本的 arXiv HTML 原文短引文。监督程序回读作者原文，验证标题、章节和引文，再核对推断所指向的事实。选「开始试跑」还须同时具备四条检索轨迹、至少一条全文事实以及可用资源。资料不足时可交付暂缓或证据不足的结果。程序校验文献定位与交付条件，解释是否符合原文仍依赖独立语义复核。
+
+~~~powershell
+python -X utf8 -m workbench research-audit pilots/research/self-evaluation.json
+~~~
 
 ## 复现与状态
 

@@ -1,0 +1,12 @@
+{
+  "id": "WorkbenchReviewPrompts",
+  "name": "决策复盘提示",
+  "author": "Workbench",
+  "description": "F8 切换一条短的战术复盘问题。",
+  "version": "v0.1.0",
+  "min_game_version": "0.107.0",
+  "has_dll": true,
+  "has_pck": false,
+  "dependencies": [],
+  "affects_gameplay": false
+}

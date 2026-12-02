@@ -49,7 +49,6 @@ async function refresh() {
   try{
     state=await api('state');
     $('health').textContent=state.pid?'监督程序运行中':'监督程序已停止';
-    if(!$('submit').elements.cwd.value)$('submit').elements.cwd.value=state.root;
     if(tab==='tasks')await tasks();
     if(tab==='assets')await assets();
     if(tab==='bench')await benchmark();
@@ -87,7 +86,8 @@ async function detail() {
   $('detail').hidden=false;$('detail').replaceChildren(el('h2','任务详情'),
     el('pre',[t.goal,'目录 '+t.cwd,'会话 '+(t.thread||'尚未创建'),'检查点 '+t.checkpoint,t.result,
     '用量 '+fmt(d.usage[0])+' token · 执行 '+fmt(d.usage[1])+' 秒'].join('\n')),
-    table(['时间','事件','详情'],d.events.map(e=>[date(e.ts),stateNames[e.name]||e.name,e.detail])),
+    table(['时间','事件','详情'],d.events.map(e=>[date(e.ts),
+      ({workflow_selected:'工作流选择',research_audit:'研究原文与交付核对'})[e.name]||stateNames[e.name]||e.name,e.detail])),
     button('收起',()=>{detailId='';$('detail').hidden=true;}));
   const steps=(state.milestones||[]).filter(x=>x.task===t.id);
   if(steps.length)$('detail').append(table(['工程里程碑','完成时间'],steps.map(x=>[x.title,date(x.done)])));

@@ -1,0 +1,12 @@
+{
+  "id": "WorkbenchFocusClock",
+  "name": "专注计时",
+  "author": "Workbench",
+  "description": "F7 开始或暂停计时，Shift+F7 清零。",
+  "version": "v0.1.0",
+  "min_game_version": "0.107.0",
+  "has_dll": true,
+  "has_pck": false,
+  "dependencies": [],
+  "affects_gameplay": false
+}

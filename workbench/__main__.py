@@ -21,10 +21,11 @@ def main():
     for name in ("submit","attach"):
         p=subs.add_parser(name)
         p.add_argument("goal")
-        p.add_argument("--cwd",default=str(st.ROOT))
+        p.add_argument("--cwd",default=str(st.ROOT) if name=="attach" else None)
         if name=="attach":
             p.add_argument("--thread",required=True)
         else:
+            p.add_argument("--kind",choices=["project","research"],default="project")
             p.add_argument("--model",default="")
             p.add_argument("--effort",choices=["low","medium","high","xhigh"],default="")
             p.add_argument("--read-only",action="store_true")
@@ -53,6 +54,14 @@ def main():
     sub.add_argument("--complete",action="store_true")
     sub=subs.add_parser("reset-at")
     sub.add_argument("timestamp",type=float)
+    sub=subs.add_parser("research-audit")
+    sub.add_argument("brief")
+    sub=subs.add_parser("workflow-record")
+    sub.add_argument("route")
+    sub.add_argument("domain")
+    sub.add_argument("lesson")
+    sub.add_argument("evidence")
+    subs.add_parser("workflow-candidates")
     args=a.parse_args()
     st.init()
     bench.init()
@@ -89,8 +98,22 @@ def main():
     elif cmd=="attach":
         print(engine.attach(args.thread,args.goal,args.cwd))
     elif cmd=="submit":
-        print(projects.submit(args.goal,args.cwd,model=args.model,effort=args.effort,
+        print(projects.submit(args.goal,args.cwd,kind=args.kind,model=args.model,effort=args.effort,
                               sandbox="read-only" if args.read_only else "workspace-write"))
+    elif cmd=="research-audit":
+        from . import research, research_brief
+        research.init()
+        result=research_brief.audit(Path(args.brief).read_text("utf-8-sig"))
+        emit(result)
+        if not result["passed"]:
+            raise SystemExit(1)
+    elif cmd=="workflow-record":
+        from . import workflows
+        workflows.record(args.route,args.domain,args.lesson,args.evidence)
+    elif cmd=="workflow-candidates":
+        from . import workflows
+        workflows.init()
+        emit(st.rows("SELECT * FROM workflow_candidates ORDER BY rowid DESC LIMIT 50"))
     elif cmd in {"pause","resume","cancel","retry"}:
         st.action(args.id,cmd)
     elif cmd=="benchmark":
