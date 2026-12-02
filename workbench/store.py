@@ -94,13 +94,13 @@ def get(task):
 
 
 def create(goal, cwd, *, thread=None, kind="project", checkpoint="", model="", effort="",
-           sandbox="workspace-write", branch=""):
+           sandbox="workspace-write", branch="", connection=None):
     cwd = Path(cwd).resolve(strict=True)
     if not cwd.is_dir() or not goal.strip():
         raise ValueError("请提供有效的项目目录和目标")
     task = uuid.uuid4().hex[:16]
     now = time.time()
-    with db() as c:
+    with (db() if connection is None else contextlib.nullcontext(connection)) as c:
         c.execute("""INSERT INTO tasks(id,goal,cwd,kind,state,thread,created,updated,
                   checkpoint,model,effort,sandbox,branch) VALUES(?,?,?,?,'queued',?,?,?,?,?,?,?,?)""",
                   (task, goal.strip(), str(cwd), kind, thread, now, now, checkpoint,

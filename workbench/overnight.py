@@ -105,7 +105,7 @@ def reload_on_boundary():
         with st.db() as c:
             c.execute("BEGIN IMMEDIATE")
             busy=c.execute("""SELECT 1 FROM tasks WHERE state IN ('running','approval') AND
-                kind NOT IN ('improve','replay') LIMIT 1""").fetchone()
+                kind NOT IN ('improve','replay','prepare') LIMIT 1""").fetchone()
             if not busy:
                 c.execute("INSERT OR REPLACE INTO settings VALUES('stop','1')")
                 break

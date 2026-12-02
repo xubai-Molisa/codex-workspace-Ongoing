@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import time
 
-from . import capabilities as cap, experience, header_index, store as st
+from . import capabilities as cap, experience, header_index, prepare, store as st
 
 
 def sha(data):
@@ -81,18 +81,22 @@ def idle():
     experience.init()
     experience.settle()
     settle()
-    if st.setting("idle_enabled","1")!="1" or float(st.setting("scan_after","0"))>time.time():
+    if st.setting("idle_enabled","1")!="1":
+        return
+    if float(st.setting("scan_after","0"))>time.time():
+        prepare.schedule()
         return
     st.configure("scan_after",time.time()+60)
     catalog()
-    if st.rows("SELECT 1 FROM tasks WHERE kind IN ('improve','replay') AND state IN ('queued','running','approval','quota_wait','retry_wait','recovering')"):
+    if st.rows("SELECT 1 FROM tasks WHERE kind IN ('improve','replay','prepare') AND state IN ('queued','running','approval','quota_wait','retry_wait','recovering')"):
         return
     # Pending foreground work takes priority, including a project awaiting quota.
-    if st.rows("SELECT 1 FROM tasks WHERE kind NOT IN ('improve','replay') AND state IN ('queued','running','recovering','quota_wait','retry_wait')"):
+    if st.rows("SELECT 1 FROM tasks WHERE kind NOT IN ('improve','replay','prepare') AND state IN ('queued','running','recovering','quota_wait','retry_wait')"):
         return
     if experience.schedule():return
     header_index.scan()
     st.configure("scan_after",time.time()+300)
+    prepare.schedule()
 
 
 def ledger():

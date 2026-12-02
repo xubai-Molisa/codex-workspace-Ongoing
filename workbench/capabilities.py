@@ -103,12 +103,18 @@ def search(query,project="",limit=5,items=None):
     words=set(re.findall(r"[a-zA-Z0-9_]{2,}|[\u3400-\u9fff]{2,}",query.lower()))
     def rank(asset):
         text=(asset["name"]+" "+asset["description"]).lower()
-        return sum(1 for word in words if word in text or (len(word)>2 and word[:2] in text))
+        score=sum(1 for word in words if word in text or (len(word)>2 and word[:2] in text))
+        if asset["name"].startswith("准备路线 · "):
+            from .prepare import LANES
+            lane = asset["description"].split(maxsplit=1)[0]
+            if lane in LANES:
+                score += sum(1 for tag in LANES[lane][0].lower().split() if tag in query.lower())
+        return score
     return sorted((a for a in items if rank(a)),key=rank,reverse=True)[:limit]
 
 
 def context_for(task):
-    if task["kind"] in {"bench_baseline","acceptance","improve","research_review"}:
+    if task["kind"] in {"bench_baseline","acceptance","improve","prepare","research_review"}:
         return ""
     from .bench import profiles_for
     matches=search(task["goal"],task.get("source_dir") or str(Path(task["cwd"]).resolve()),items=profiles_for(task["id"]))

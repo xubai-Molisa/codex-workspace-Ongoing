@@ -5,7 +5,7 @@ const stateNames = {queued:'排队',running:'执行中',approval:'等待审批',
   paused:'已暂停',cancelled:'已终止',failed:'失败',needs_user:'需核对',quota_wait:'等待额度',
   retry_wait:'等待重试',recovering:'恢复中',watching:'监听原聊天'};
 const kinds = {project:'工程',research:'研究',improve:'后台改进',bench_baseline:'普通基线',
-  bench_workbench:'工作台评测',acceptance:'续跑验收',desktop:'原聊天',replay:'项目复验'};
+  bench_workbench:'工作台评测',acceptance:'续跑验收',desktop:'原聊天',replay:'项目复验',prepare:'领域准备'};
 const requestedTask=new URLSearchParams(location.search).get('task')||'';
 let state, tab = 'tasks', detailId = /^[a-f0-9]{16}$/.test(requestedTask)?requestedTask:'', busy = false, shownSuite = '';
 function el(tag, text, cls) {
@@ -65,6 +65,14 @@ async function tasks() {
   if(Number(state.wake_alarm))q.append(el('div','Windows 定时唤醒 '+date(Number(state.wake_alarm)),'meta'));
   if(state.alarm_error)q.append(el('div','定时唤醒登记失败：'+state.alarm_error,'meta'));
   $('toggleIdle').textContent=state.idle?'暂停空闲改进':'开启空闲改进';
+  const prep=$('preparation');
+  prep.replaceChildren(el('p',state.preparation.lanes.join(' · '),'meta'));
+  const rounds=state.preparation.recent;
+  if(rounds.length)prep.append(table(['领域','准备目标','状态','模型轮次','token','下次调度'],
+    rounds.map(r=>[r.lane,r.topic,(stateNames[r.state]||r.state)+
+      (r.outcome==='checked'?' · 来源已核对':r.outcome==='pending_review'?' · 待核对':''),
+      r.turns,fmt(r.tokens),date(r.wake)])));
+  else prep.append(el('p','等待第一轮领域准备。','meta'));
   $('approvals').replaceChildren();
   for(const a of state.pending){const c=card('待审批 · '+a.method,a.task);c.append(el('pre',a.request));
     for(const [d,label] of [['accept','仅批准本次'],['decline','拒绝']])c.append(button(label,()=>api('approval',{decision:d,id:a.task,request:a.request})));$('approvals').append(c);}

@@ -205,7 +205,7 @@ def net():
         costs = c.execute("SELECT label,tokens,complete FROM costs").fetchall()
         investment = c.execute(USAGE_WITH_GAPS + """SELECT SUM(u.tokens) AS known,
             COUNT(*) - COUNT(u.tokens) AS missing FROM task_usage u JOIN tasks t ON t.id=u.task
-            WHERE t.kind IN ('acceptance','bench_baseline','bench_workbench','improve','replay')""").fetchone()
+            WHERE t.kind IN ('acceptance','bench_baseline','bench_workbench','improve','replay','prepare')""").fetchone()
         pairs = c.execute("""SELECT COUNT(*) AS projects,
             CASE WHEN COUNT(baseline_tokens-actual_tokens)=COUNT(*)
                  THEN SUM(baseline_tokens-actual_tokens) END AS savings FROM comparisons""").fetchone()

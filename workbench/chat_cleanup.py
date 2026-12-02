@@ -8,7 +8,7 @@ from .rpc import Codex
 
 
 GRACE = 600
-KINDS = ("acceptance", "bench_baseline", "bench_workbench", "improve", "replay")
+KINDS = ("acceptance", "bench_baseline", "bench_workbench", "improve", "replay", "prepare")
 
 
 def candidates(now, limit):

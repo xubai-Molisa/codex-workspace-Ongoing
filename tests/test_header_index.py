@@ -42,7 +42,7 @@ class HeaderIndexTests(unittest.TestCase):
         self.assertFalse(st.rows("SELECT 1 FROM trials"))
         st.configure("idle_enabled", "1")
         improve.idle()
-        self.assertFalse(st.rows("SELECT 1 FROM tasks"))
+        self.assertFalse(st.rows("SELECT 1 FROM tasks WHERE kind='improve'"))
         self.assertEqual(improve.ledger()["trials"][0]["tokens"], 0)
         task = st.create("定位 PWM_Set", self.project)
         payload = json.loads(cap.context_for(st.get(task)))[0]

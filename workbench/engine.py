@@ -132,6 +132,8 @@ def finish(task, message):
     try:
         data = json.loads(message)
         state = {"completed":"completed","continue":"queued","needs_user":"needs_user"}[data["status"]]
+        if current["kind"]=="prepare" and state=="queued":
+            state="needs_user"
         if state=="completed" and current["kind"]=="research":
             from . import research_brief
             audit = research_brief.audit(data["result"])
@@ -417,7 +419,9 @@ def serve(extension=None, context_for=None, server_factory=Codex, probe_period=6
         try:
             while st.setting("stop")!="1":
                 items=st.rows("""SELECT * FROM tasks WHERE state IN ('queued','recovering','retry_wait','quota_wait')
-                   AND wake<=? ORDER BY CASE WHEN kind IN ('improve','replay') THEN 2
+                   AND wake<=? AND (kind NOT IN ('improve','replay','prepare') OR NOT EXISTS(
+                     SELECT 1 FROM settings WHERE key='idle_enabled' AND value='0'))
+                   ORDER BY CASE WHEN kind IN ('improve','replay','prepare') THEN 2
                    WHEN kind LIKE 'bench_%' OR kind='acceptance' THEN 1 ELSE 0 END,
                    priority DESC,updated,created LIMIT 1""",(time.time(),))
                 if items:

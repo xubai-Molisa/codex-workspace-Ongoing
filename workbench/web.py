@@ -7,7 +7,7 @@ import secrets
 import sqlite3
 import urllib.parse
 
-from . import agenda, bench, capabilities as cap, engine, experience, improve, projects, research, store as st
+from . import agenda, bench, capabilities as cap, engine, experience, improve, prepare, projects, research, store as st
 
 PORT=18765
 STATIC=Path(__file__).with_name("static")
@@ -20,6 +20,7 @@ def snapshot():
             "pending":st.rows("SELECT task,method,request FROM approvals WHERE decision IS NULL"),
             "suites":[r["suite"] for r in st.rows("SELECT DISTINCT suite FROM benchmarks ORDER BY rowid DESC")],
             "root":str(st.ROOT),"pid":st.setting("pid"),"ledger":improve.ledger(),
+            "preparation":prepare.overview(),
             "awake":st.setting("guardian_awake"),"guardian_seen":st.setting("guardian_seen"),
             "wake_alarm":st.setting("wake_alarm","0"),"alarm_error":st.setting("wake_alarm_error"),
             "milestones":st.rows("SELECT task,seq,title,done FROM milestones ORDER BY task,seq"),
@@ -31,8 +32,9 @@ def snapshot():
 
 
 def preempt():
-    for t in st.rows("SELECT id,state FROM tasks WHERE kind IN ('improve','replay') AND state IN ('approval','running')"):
-        st.update(t["id"],intent="preempt")
+    with st.db() as c:
+        c.execute("""UPDATE tasks SET intent='preempt' WHERE kind IN ('improve','replay','prepare')
+                     AND state IN ('approval','running') AND intent=''""")
 
 
 def operation(api,d):
@@ -53,13 +55,13 @@ def operation(api,d):
     elif api=="idle":
         st.configure("idle_enabled","1" if d["on"] else "0")
         if not d["on"]:
-            for t in st.rows("SELECT id FROM tasks WHERE kind IN ('improve','replay') AND state IN ('running','approval','queued','retry_wait','quota_wait')"):
+            for t in st.rows("SELECT id FROM tasks WHERE kind IN ('improve','replay','prepare') AND state IN ('running','approval','recovering','queued','retry_wait','quota_wait')"):
                 st.configure("idle_paused_"+t["id"],"1")
                 st.action(t["id"],"pause")
         else:
             st.configure("scan_after",0)
             for t in st.rows("""SELECT id FROM tasks JOIN settings ON key='idle_paused_'||id AND value='1'
-                              WHERE kind IN ('improve','replay') AND state='paused'"""):
+                              WHERE kind IN ('improve','replay','prepare') AND state='paused'"""):
                 st.action(t["id"],"resume")
                 st.configure("idle_paused_"+t["id"],"0")
     elif api=="permit":
@@ -96,6 +98,7 @@ def operation(api,d):
 
 
 def web():
+    prepare.init()
     st.init()
     bench.init()
     cap.init()

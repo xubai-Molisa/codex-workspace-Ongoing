@@ -146,7 +146,7 @@ def context_for(task):
                 " domain、lesson、evidence（指向一份实际验收记录的相对路径）。这只进入候选，等待独立复核。")
     if task["kind"] == "research":
         from . import research_brief
-        return summary+"\n"+research_brief.INSTRUCTIONS+"\n"+research.context_for(task)
+        summary += "\n"+research_brief.INSTRUCTIONS+"\n"+research.context_for(task)
     evidence = capabilities.context_for(task)
     if evidence:
         summary += "\n本项目或通用能力的匹配结果："+evidence
